@@ -100,7 +100,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             Expanded(child: _card("Today", today)),
             const SizedBox(width: 10),
-            Expanded(child: _card("This Week", week)),
+            Expanded(
+              child: GestureDetector(
+                onTap: showWeeklyHistory,
+                child: Stack(
+                  children: [
+                    _card("This Week", week),
+                    const Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Icon(Icons.expand_more_rounded, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
             Expanded(child: _card("This Month", month)),
           ],
         ),
@@ -425,6 +440,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  void showWeeklyHistory() async {
+    final categories = await db.getWeeklySpendingPast12Weeks();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  "Weekly expenditure",
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: categories.length,
+                    itemBuilder: (context, index) {
+                      final item = categories[index];
+                      return ListTile(
+                        leading: CircleAvatar(child: Text("${index + 1}")),
+                        title: Text(formatWeek(item['week_start'])),
+                        trailing: Text("KES ${item['total']}"),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showAllExpenses(List<Map<String, dynamic>> categories) {
     showModalBottomSheet(
       context: context,
@@ -467,5 +524,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         );
       },
     );
+  }
+
+  String formatWeek(String weekStart) {
+    final start = DateTime.parse(weekStart);
+    final end = start.add(const Duration(days: 6));
+
+    return "${start.day}/${start.month} - ${end.day}/${end.month}";
   }
 }

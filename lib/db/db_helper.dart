@@ -58,6 +58,18 @@ class DBHelper {
     );
   }
 
+  Future<List<Map<String, dynamic>>> searchExpenses(String query) async {
+    final db = await database;
+    final pattern = '%${query.trim()}%';
+
+    return db.query(
+      'expenses',
+      where: 'title LIKE ? OR description LIKE ? OR category LIKE ?',
+      whereArgs: [pattern, pattern, pattern],
+      orderBy: 'expense_date DESC, expense_time DESC',
+    );
+  }
+
   Future<List<Map<String, dynamic>>> getRecentExpenses({int limit = 5}) async {
     final db = await database;
     return db.query(
@@ -138,14 +150,13 @@ class DBHelper {
   Future<List<Map<String, dynamic>>> getWeeklySpendingPast12Weeks() async {
     final db = await database;
     return db.rawQuery('''
-      SELECT 
-        strftime('%Y-W%w', expense_date) as week,
-        date(expense_date, 'weekday 0', '-6 days') as week_start,
-        SUM(amount) as total
+      SELECT
+      date(expense_date, 'weekday 0', '-6 days') AS week_start,
+      SUM(amount) AS total
       FROM expenses
       WHERE expense_date >= date('now', '-84 days')
-      GROUP BY strftime('%Y-W%w', expense_date)
-      ORDER BY week_start ASC
+      GROUP BY week_start
+      ORDER BY week_start DESC
     ''');
   }
 

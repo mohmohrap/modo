@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:modo/db/db_helper.dart';
+import 'package:modo/screens/search.dart';
 
 class HistoryScreen extends StatefulWidget {
   final VoidCallback onThemeToggle;
@@ -193,6 +194,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
       appBar: AppBar(
         title: const Text("History"),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) =>
+                      SearchScreen(onThemeToggle: widget.onThemeToggle),
+                ),
+              );
+            },
+            tooltip: 'Search',
+          ),
           IconButton(
             icon: Icon(
               Theme.of(context).brightness == Brightness.dark
