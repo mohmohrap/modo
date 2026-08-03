@@ -55,6 +55,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('Dashboard'),
         actions: [
           IconButton(
@@ -191,7 +192,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               isThreeLine: items.length > 1,
               onTap: () async {
                 final total = await db.getMonthSpending();
-                if (mounted) return;
+                if (!mounted) return;
                 _showMonthExpenses(data, monthName, total);
               },
             ),
@@ -429,7 +430,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                 const SizedBox(height: 12),
 
-                Expanded(
+                SizedBox(
+                  height: MediaQuery.of(context).size.height * 0.75,
                   child: ListView(
                     children: [
                       ...categories.asMap().entries.map((entry) {
@@ -493,9 +495,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                                 trailing: Text("KES ${m['total']}"),
                                 onTap: () {
-                                  MaterialPageRoute(
-                                    builder: (context) => Months(
-                                      onThemeToggle: widget.onThemeToggle,
+                                  Navigator.pop(
+                                    context,
+                                  ); //close bottom sheet 1st
+                                  Navigator.of(this.context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => Months(
+                                        monthKey: m['month_key'],
+                                        onThemeToggle: widget.onThemeToggle,
+                                      ),
                                     ),
                                   );
                                 },

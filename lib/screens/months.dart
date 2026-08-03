@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:modo/db/db_helper.dart';
-import 'package:modo/screens/dashboard.dart';
 
 class Months extends StatefulWidget {
   final VoidCallback onThemeToggle;
+  final String monthKey;
 
-  const Months({super.key, required this.onThemeToggle});
+  const Months({
+    super.key,
+    required this.onThemeToggle,
+    required this.monthKey,
+  });
 
   @override
   State<Months> createState() => _Months();
@@ -54,6 +58,7 @@ class _Months extends State<Months> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('Months History'),
         actions: [
           IconButton(
@@ -185,10 +190,7 @@ class _Months extends State<Months> {
       floatingActionButton: context.mounted
           ? FloatingActionButton(
               onPressed: () {
-                MaterialPageRoute(
-                  builder: (context) =>
-                      DashboardScreen(onThemeToggle: widget.onThemeToggle),
-                );
+                Navigator.of(context).popUntil((route) => route.isFirst);
               },
               child: const Icon(Icons.home_rounded),
             )
