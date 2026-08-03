@@ -107,19 +107,6 @@ class DBHelper {
     return (res.first['total'] as num?)?.toDouble() ?? 0.0;
   }
 
-  Future<Map<String, dynamic>?> getTopCategoryThisMonth() async {
-    final db = await database;
-    final res = await db.rawQuery('''
-      SELECT category, SUM(amount) as total
-      FROM expenses
-      WHERE strftime('%Y-%m', expense_date) = strftime('%Y-%m', 'now')
-      GROUP BY category
-      ORDER BY total DESC
-      LIMIT 1
-    ''');
-    return res.isNotEmpty ? res.first : null;
-  }
-
   Future<List<Map<String, dynamic>>> getExpensesByDateRange(
     String from,
     String to,
@@ -133,18 +120,6 @@ class DBHelper {
     ''',
       [from, to],
     );
-  }
-
-  Future<List<Map<String, dynamic>>> getCategoryTotalsThisMonth() async {
-    final db = await database;
-
-    return db.rawQuery('''
-      SELECT category, SUM(amount) as total
-      FROM expenses
-      WHERE strftime('%Y-%m', expense_date) = strftime('%Y-%m','now')
-      GROUP BY category
-      ORDER BY total DESC
-    ''');
   }
 
   Future<List<Map<String, dynamic>>> getWeeklySpendingPast12Weeks() async {
@@ -179,5 +154,19 @@ class DBHelper {
       GROUP BY category
       ORDER BY total DESC
     ''');
+  }
+
+  Future<List<Map<String, dynamic>>> getAvailableMonths() async {
+    final db = await database;
+
+    return db.rawQuery('''
+    SELECT
+      strftime('%Y-%m', expense_date) AS month_key,
+      SUM(amount) AS total,
+      COUNT(*) AS transactions
+    FROM expenses
+    GROUP BY month_key
+    ORDER BY month_key DESC
+  ''');
   }
 }

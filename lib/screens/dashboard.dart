@@ -3,6 +3,7 @@ import 'package:modo/db/db_helper.dart';
 import 'package:modo/screens/add.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import 'package:modo/screens/months.dart';
 
 class DashboardScreen extends StatefulWidget {
   final VoidCallback onThemeToggle;
@@ -18,11 +19,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late Future<double> week;
   late Future<double> month;
   late Future<List<Map<String, dynamic>>> topCategory;
+  late Future<List<Map<String, dynamic>>> availableMonths;
   late Future<List<Map<String, dynamic>>> topAllTime;
   late Future<List<Map<String, dynamic>>> recent;
   late Future<List<Map<String, dynamic>>> weeklyData;
 
   final db = DBHelper.instance;
+  int _monthOffset = 0;
+
+  DateTime get _selectedMonth =>
+      DateTime(DateTime.now().year, DateTime.now().month + _monthOffset);
 
   @override
   void initState() {
@@ -35,6 +41,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     week = db.getWeekSpending();
     month = db.getMonthSpending();
     topCategory = db.getTopCategoriesThisMonth();
+    availableMonths = db.getAvailableMonths();
     topAllTime = db.getTopCategoriesAllTime();
     recent = db.getRecentTransactions();
     weeklyData = db.getWeeklySpendingPast12Weeks();
@@ -156,36 +163,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
       future: topCategory,
       builder: (context, snapshot) {
         final data = snapshot.data ?? [];
-        final monthName = DateFormat('MMMM').format(DateTime.now());
+        final monthName = DateFormat('MMMM yyyy').format(_selectedMonth);
+        final label = "Top Categories in $monthName";
 
         if (data.isEmpty) {
           return Card(
             child: ListTile(
               leading: const Icon(Icons.arrow_upward_rounded),
-              title: Text("Top Categories in $monthName"),
+              title: Text(label),
               subtitle: const Text("No data"),
             ),
           );
-        }
+        } else {
+          final items = <String>[];
+          for (int i = 0; i < data.length && i < 5; i++) {
+            final entry = data[i];
+            final cat = entry['category'] ?? '';
+            final total = entry['total'] ?? 0;
+            items.add("${i + 1}. $cat - KES $total");
+          }
 
-        // Build a string for top 5 categories
-        final items = <String>[];
-        for (int i = 0; i < data.length && i < 5; i++) {
-          final entry = data[i];
-          final cat = entry['category'] ?? '';
-          final total = entry['total'] ?? 0;
-          items.add("${i + 1}. $cat - KES $total");
+          return Card(
+            child: ListTile(
+              leading: const Icon(Icons.arrow_upward_rounded),
+              title: Text(label),
+              subtitle: Text(items.join('\n')),
+              isThreeLine: items.length > 1,
+              onTap: () async {
+                final total = await db.getMonthSpending();
+                if (mounted) return;
+                _showMonthExpenses(data, monthName, total);
+              },
+            ),
+          );
         }
-
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.arrow_upward_rounded),
-            title: Text("Top Categories in $monthName"),
-            subtitle: Text(items.join('\n')),
-            isThreeLine: items.length > 1,
-            onTap: () => _showMonthExpenses(data, monthName),
-          ),
-        );
       },
     );
   }
@@ -396,6 +407,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _showMonthExpenses(
     List<Map<String, dynamic>> categories,
     String monthName,
+    double monthTotal,
   ) {
     showModalBottomSheet(
       context: context,
@@ -417,19 +429,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                 const SizedBox(height: 12),
 
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: categories.length,
-                    itemBuilder: (context, index) {
-                      final item = categories[index];
+                Expanded(
+                  child: ListView(
+                    children: [
+                      ...categories.asMap().entries.map((entry) {
+                        final item = entry.value;
 
-                      return ListTile(
-                        leading: CircleAvatar(child: Text("${index + 1}")),
-                        title: Text(item['category']),
-                        trailing: Text("KES ${item['total']}"),
-                      );
-                    },
+                        return ListTile(
+                          leading: CircleAvatar(
+                            child: Text("${entry.key + 1}"),
+                          ),
+                          title: Text(item['category']),
+                          trailing: Text("KES ${item['total']}"),
+                        );
+                      }),
+                      const Divider(height: 32),
+
+                      ListTile(
+                        leading: const Icon(Icons.payments),
+                        title: const Text(
+                          "Total expenditure",
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        trailing: Text(
+                          "KES ${monthTotal.toStringAsFixed(0)}",
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      const Text(
+                        "Other months",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      FutureBuilder<List<Map<String, dynamic>>>(
+                        future: availableMonths,
+                        builder: (context, snapshot) {
+                          if (!snapshot.hasData) {
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
+                          }
+
+                          final months = snapshot.data!;
+
+                          return Column(
+                            children: months.map((m) {
+                              final label = DateFormat(
+                                'MMMM yyyy',
+                              ).format(DateTime.parse("${m['month_key']}-01"));
+
+                              return ListTile(
+                                leading: const Icon(Icons.calendar_month),
+                                title: Text(label),
+                                subtitle: Text(
+                                  "${m['transactions']} transactions",
+                                ),
+                                trailing: Text("KES ${m['total']}"),
+                                onTap: () {
+                                  MaterialPageRoute(
+                                    builder: (context) => Months(
+                                      onThemeToggle: widget.onThemeToggle,
+                                    ),
+                                  );
+                                },
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ],
