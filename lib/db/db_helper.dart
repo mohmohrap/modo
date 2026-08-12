@@ -122,18 +122,18 @@ class DBHelper {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getWeeklySpendingPast12Weeks() async {
-    final db = await database;
-    return db.rawQuery('''
-      SELECT
-      date(expense_date, 'weekday 0', '-6 days') AS week_start,
-      SUM(amount) AS total
-      FROM expenses
-      WHERE expense_date >= date('now', '-84 days')
-      GROUP BY week_start
-      ORDER BY week_start DESC
-    ''');
-  }
+  // Future<List<Map<String, dynamic>>> getWeeklySpendingPast12Weeks() async {
+  //   final db = await database;
+  //   return db.rawQuery('''
+  //     SELECT
+  //     date(expense_date, 'weekday 0', '-6 days') AS week_start,
+  //     SUM(amount) AS total
+  //     FROM expenses
+  //     WHERE expense_date >= date('now', '-84 days')
+  //     GROUP BY week_start
+  //     ORDER BY week_start DESC
+  //   ''');
+  // }
 
   Future<List<Map<String, dynamic>>> getTopCategoriesThisMonth() async {
     final db = await database;
@@ -168,5 +168,28 @@ class DBHelper {
     GROUP BY month_key
     ORDER BY month_key DESC
   ''');
+  }
+
+  Future<List<Map<String, dynamic>>> getWeeklySpending() async {
+    final db = await database;
+
+    return db.rawQuery('''
+    SELECT
+      date(
+        expense_date,
+        '-' || strftime('%w', expense_date) || ' days'
+      ) AS week_start,
+      SUM(amount) AS total,
+      COUNT(*) AS transactions
+    FROM expenses
+    GROUP BY week_start
+    ORDER BY week_start DESC
+  ''');
+  }
+
+  Future<List<Map<String, dynamic>>> getWeeklySpendingPast12Weeks() async {
+    final weeks = await getWeeklySpending();
+
+    return weeks.take(12).toList().reversed.toList();
   }
 }

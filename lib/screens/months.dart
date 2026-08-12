@@ -5,6 +5,7 @@ import 'package:modo/db/db_helper.dart';
 class Months extends StatefulWidget {
   final VoidCallback onThemeToggle;
   final String monthKey;
+  final String monthTotalKey = 'month_total';
 
   const Months({
     super.key,
@@ -20,7 +21,6 @@ class _Months extends State<Months> {
   final db = DBHelper.instance;
   late Future<List<Map<String, dynamic>>> monthExpenses;
   DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
-
   @override
   void initState() {
     super.initState();
@@ -29,14 +29,29 @@ class _Months extends State<Months> {
 
   void _load() {
     monthExpenses = db.getAllExpenses();
+
+    monthExpenses.then((expenses) {
+      if (!mounted) return;
+
+      final filtered = expenses.where(_matchesSelectedMonth);
+
+      filtered.fold<double>(
+        0,
+        (sum, expense) => sum + ((expense['amount'] as num?)?.toDouble() ?? 0),
+      );
+
+      setState(() {});
+    });
   }
 
   Future<void> _refresh() async {
     setState(() => _load());
   }
 
+  int _slideDirection = 1;
   void _changeMonth(int delta) {
     setState(() {
+      _slideDirection = delta;
       _selectedMonth = DateTime(
         _selectedMonth.year,
         _selectedMonth.month + delta,
@@ -59,7 +74,40 @@ class _Months extends State<Months> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text('Months History'),
+        title: FutureBuilder<List<Map<String, dynamic>>>(
+          future: monthExpenses,
+          builder: (context, snapshot) {
+            final allExpenses = snapshot.data ?? [];
+
+            final expenses = allExpenses.where(_matchesSelectedMonth).toList();
+
+            final monthTotal = expenses.fold<double>(
+              0,
+              (sum, expense) =>
+                  sum + ((expense['amount'] as num?)?.toDouble() ?? 0),
+            );
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  DateFormat('MMMM yyyy').format(_selectedMonth),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  'KES ${monthTotal.toStringAsFixed(0)}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
         actions: [
           IconButton(
             icon: Icon(
@@ -68,7 +116,6 @@ class _Months extends State<Months> {
                   : Icons.dark_mode,
             ),
             onPressed: widget.onThemeToggle,
-            tooltip: 'Toggle theme',
           ),
         ],
       ),
@@ -94,99 +141,122 @@ class _Months extends State<Months> {
                   _changeMonth(-1);
                 }
               },
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => _changeMonth(-1),
-                          icon: const Icon(Icons.chevron_left),
-                        ),
-                        Expanded(
-                          child: Text(
-                            DateFormat('MMMM yyyy').format(_selectedMonth),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) {
+                  final beginOffset = _slideDirection > 0
+                      ? const Offset(1.0, 0)
+                      : const Offset(-1.0, 0);
+
+                  return SlideTransition(
+                    position: Tween<Offset>(
+                      begin: beginOffset,
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
+                  );
+                },
+                child: Column(
+                  key: ValueKey(
+                    '${_selectedMonth.year}-${_selectedMonth.month}',
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            onPressed: () => _changeMonth(-1),
+                            icon: const Icon(Icons.chevron_left),
+                          ),
+                          Expanded(
+                            child: Text(
+                              DateFormat('MMMM yyyy').format(_selectedMonth),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                        ),
-                        IconButton(
-                          onPressed: () => _changeMonth(1),
-                          icon: const Icon(Icons.chevron_right),
-                        ),
-                      ],
+                          IconButton(
+                            onPressed: () => _changeMonth(1),
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: expenses.isEmpty
-                        ? const Center(
-                            child: Text("No transactions for this month"),
-                          )
-                        : ListView.builder(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            itemCount: expenses.length,
-                            itemBuilder: (context, index) {
-                              final e = expenses[index];
+                    Expanded(
+                      child: expenses.isEmpty
+                          ? const Center(
+                              child: Text("No transactions for this month"),
+                            )
+                          : ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              itemCount: expenses.length,
+                              itemBuilder: (context, index) {
+                                final e = expenses[index];
 
-                              return ListTile(
-                                leading: const Icon(Icons.receipt_long),
-                                title: Text(e['title']),
-                                subtitle: Text(
-                                  "${e['category']} • ${e['expense_time']}",
-                                ),
-                                trailing: Text(
-                                  "KES ${e['amount']}",
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
+                                return ListTile(
+                                  leading: const Icon(Icons.receipt_long),
+                                  title: Text(e['title']),
+                                  subtitle: Text(
+                                    "${e['category']} • ${e['expense_time']}",
                                   ),
-                                ),
-                                onTap: () {
-                                  showDialog(
-                                    context: context,
-                                    builder: (context) {
-                                      final description =
-                                          (e['description'] as String?)?.trim();
+                                  trailing: Text(
+                                    "KES ${e['amount']}",
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  onTap: () {
+                                    showDialog(
+                                      context: context,
+                                      builder: (context) {
+                                        final description =
+                                            (e['description'] as String?)
+                                                ?.trim();
 
-                                      return AlertDialog(
-                                        title: Text(e['title'] ?? 'Expense'),
-                                        content: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              description != null &&
-                                                      description.isNotEmpty
-                                                  ? description
-                                                  : 'No description available.',
+                                        return AlertDialog(
+                                          title: Text(e['title'] ?? 'Expense'),
+                                          content: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                description != null &&
+                                                        description.isNotEmpty
+                                                    ? description
+                                                    : 'No description available.',
+                                              ),
+                                            ],
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(context),
+                                              child: const Text('Close'),
                                             ),
                                           ],
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.pop(context),
-                                            child: const Text('Close'),
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                  ),
-                ],
+                                        );
+                                      },
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
               ),
             );
           },
         ),
       ),
+
       floatingActionButton: context.mounted
           ? FloatingActionButton(
               onPressed: () {

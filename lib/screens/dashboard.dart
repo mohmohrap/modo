@@ -524,7 +524,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void showWeeklyHistory() async {
-    final categories = await db.getWeeklySpendingPast12Weeks();
+    final categories = await db.getWeeklySpending();
+    if (!mounted) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -544,18 +545,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 12),
                 Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: categories.length,
-                    itemBuilder: (context, index) {
-                      final item = categories[index];
-                      return ListTile(
-                        leading: CircleAvatar(child: Text("${index + 1}")),
-                        title: Text(formatWeek(item['week_start'])),
-                        trailing: Text("KES ${item['total']}"),
-                      );
-                    },
-                  ),
+                  child: categories.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text("No weekly expenditure data"),
+                          ),
+                        )
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: categories.length,
+                          itemBuilder: (context, index) {
+                            final item = categories[index];
+                            final total =
+                                (item['total'] as num?)?.toDouble() ?? 0;
+
+                            return ListTile(
+                              leading: CircleAvatar(
+                                child: Text("${index + 1}"),
+                              ),
+                              title: Text(formatWeek(item['week_start'])),
+                              trailing: Text("KES ${total.toStringAsFixed(0)}"),
+                            );
+                          },
+                        ),
                 ),
               ],
             ),
@@ -566,6 +579,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _showAllExpenses(List<Map<String, dynamic>> categories) {
+    final cumulativeTotal = categories.fold<double>(
+      0,
+      (sum, item) => sum + ((item['total'] as num?)?.toDouble() ?? 0),
+    );
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -599,6 +616,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         trailing: Text("KES ${item['total']}"),
                       );
                     },
+                  ),
+                ),
+                const Divider(height: 32),
+
+                ListTile(
+                  leading: const Icon(Icons.payments),
+                  title: const Text(
+                    "Total ever since tracking",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  trailing: Text(
+                    "KES ${cumulativeTotal.toStringAsFixed(0)}",
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
+                    ),
                   ),
                 ),
               ],
