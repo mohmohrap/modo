@@ -173,7 +173,7 @@ class _Months extends State<Months> {
                           ),
                           Expanded(
                             child: Text(
-                              DateFormat('MMMM yyyy').format(_selectedMonth),
+                              "Swipe screen",
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 16,
