@@ -16,7 +16,9 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<double> today;
-  late Future<double> week;
+  //late Future<double> week;
+  late Future<double> averageWeeklySpending;
+late Future<List<Map<String, dynamic>>> latestMessages;
   late Future<double> month;
   late Future<List<Map<String, dynamic>>> topCategory;
   late Future<List<Map<String, dynamic>>> availableMonths;
@@ -36,16 +38,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _load();
   }
 
-  void _load() {
-    today = db.getTodaySpending();
-    week = db.getWeekSpending();
-    month = db.getMonthSpending();
-    topCategory = db.getTopCategoriesThisMonth();
-    availableMonths = db.getAvailableMonths();
-    topAllTime = db.getTopCategoriesAllTime();
-    recent = db.getRecentTransactions();
-    weeklyData = db.getWeeklySpendingPast12Weeks();
-  }
+void _load() {
+  today = db.getTodaySpending();
+  averageWeeklySpending = db.getAverageWeeklySpending();
+  month = db.getMonthSpending();
+  topCategory = db.getTopCategoriesThisMonth();
+  availableMonths = db.getAvailableMonths();
+  topAllTime = db.getTopCategoriesAllTime();
+  recent = db.getRecentTransactions();
+  weeklyData = db.getWeeklySpendingPast12Weeks();
+  latestMessages = db.getLatestMessages();
+}
 
   Future<void> _refresh() async {
     setState(() => _load());
@@ -83,6 +86,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _buildWeeklyChart(),
             const SizedBox(height: 20),
             _buildRecent(),
+const SizedBox(height: 20),
+_buildLatestMessages(),
           ],
         ),
       ),
@@ -101,35 +106,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildSummaryCards() {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(child: _card("Today", today)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: GestureDetector(
-                onTap: showWeeklyHistory,
-                child: Stack(
-                  children: [
-                    _card("This Week", week),
-                    const Positioned(
-                      top: 8,
-                      right: 8,
-                      child: Icon(Icons.expand_more_rounded, size: 18),
-                    ),
-                  ],
-                ),
+Widget _buildSummaryCards() {
+  return Row(
+    children: [
+      Expanded(child: _card("Today", today)),
+      const SizedBox(width: 10),
+      Expanded(
+        child: GestureDetector(
+          onTap: showWeeklyHistory,
+          child: Stack(
+            children: [
+              _card("Average Weekly", averageWeeklySpending),
+              const Positioned(
+                top: 8,
+                right: 8,
+                child: Icon(Icons.expand_more_rounded, size: 18),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: _card("This Month", month)),
-          ],
+            ],
+          ),
         ),
-      ],
-    );
-  }
+      ),
+      const SizedBox(width: 10),
+      Expanded(child: _card("This Month", month)),
+    ],
+  );
+}
 
   Widget _card(String label, Future<double> future) {
     return FutureBuilder<double>(
@@ -404,6 +405,71 @@ class _DashboardScreenState extends State<DashboardScreen> {
       },
     );
   }
+
+  Widget _buildLatestMessages() {
+  return FutureBuilder<List<Map<String, dynamic>>>(
+    future: latestMessages,
+    builder: (context, snapshot) {
+      final messages = snapshot.data ?? [];
+
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.notifications_active_outlined),
+                  SizedBox(width: 10),
+                  Text(
+                    "Latest Messages",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const Center(child: CircularProgressIndicator())
+              else if (messages.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text("No messages yet"),
+                )
+              else
+                SizedBox(
+                  height: 224,
+                  child: ListView.separated(
+                    itemCount: messages.length,
+                    itemExtent: 56,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final message = messages[index];
+
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.info_outline),
+                        title: Text(
+                          message['message_text']?.toString() ?? '',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
 
   void _showMonthExpenses(
     List<Map<String, dynamic>> categories,

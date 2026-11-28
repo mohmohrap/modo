@@ -8,7 +8,8 @@ import 'package:modo/theme_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await DBHelper.instance.initDB();
+  //await DBHelper.instance.initDB();
+  await DBHelper.instance.database;
 
   final themeProvider = ThemeProvider();
   await themeProvider.loadTheme();
