@@ -1,4 +1,3 @@
-
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -44,9 +43,7 @@ class DBHelper {
 
   DateTime _weekStart(DateTime date) {
     final localDate = _dateOnly(date);
-    return localDate.subtract(
-      Duration(days: localDate.weekday % 7),
-    );
+    return localDate.subtract(Duration(days: localDate.weekday % 7));
   }
 
   DateTime _weekEnd(DateTime date) {
@@ -184,11 +181,7 @@ class DBHelper {
     ''');
   }
 
-  Future<void> _onUpgrade(
-    Database db,
-    int oldVersion,
-    int newVersion,
-  ) async {
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await _createReportingTables(db);
     }
@@ -218,9 +211,7 @@ class DBHelper {
 
     final extracted = <Map<String, dynamic>>[];
 
-    final numberPattern = RegExp(
-      r'\d[\d,]*(?:\.\d{1,2})?',
-    );
+    final numberPattern = RegExp(r'\d[\d,]*(?:\.\d{1,2})?');
 
     for (final rawLine in description.split('\n')) {
       var line = rawLine.trim();
@@ -256,26 +247,13 @@ class DBHelper {
       if (amount == null || amount <= 0) continue;
 
       // Remove only the selected monetary number.
-      line = line.replaceRange(
-        selectedAmount.start,
-        selectedAmount.end,
-        '',
-      );
+      line = line.replaceRange(selectedAmount.start, selectedAmount.end, '');
 
       // Remove common currency labels and connecting words.
       line = line
-          .replaceAll(
-            RegExp(r'\bKES\b', caseSensitive: false),
-            '',
-          )
-          .replaceAll(
-            RegExp(r'\bfor\b', caseSensitive: false),
-            '',
-          )
-          .replaceAll(
-            RegExp(r'\bKshs?\b', caseSensitive: false),
-            '',
-          )
+          .replaceAll(RegExp(r'\bKES\b', caseSensitive: false), '')
+          .replaceAll(RegExp(r'\bfor\b', caseSensitive: false), '')
+          .replaceAll(RegExp(r'\bKshs?\b', caseSensitive: false), '')
           .replaceAll(RegExp(r'^[\s:.,\-=/]+'), '')
           .replaceAll(RegExp(r'[\s:.,\-=/]+$'), '')
           .replaceAll(RegExp(r'\s+'), ' ')
@@ -283,19 +261,13 @@ class DBHelper {
 
       if (line.isEmpty) continue;
 
-      extracted.add({
-        'item_title': line,
-        'amount': amount,
-      });
+      extracted.add({'item_title': line, 'amount': amount});
     }
 
     return extracted;
   }
 
-  Future<void> _refreshExpenseItems(
-    DatabaseExecutor db,
-    int expenseId,
-  ) async {
+  Future<void> _refreshExpenseItems(DatabaseExecutor db, int expenseId) async {
     final expenses = await db.query(
       'expenses',
       where: 'id = ?',
@@ -312,9 +284,7 @@ class DBHelper {
     if (expenses.isEmpty) return;
 
     final expense = expenses.first;
-    final items = _extractItems(
-      expense['description'] as String?,
-    );
+    final items = _extractItems(expense['description'] as String?);
 
     for (final item in items) {
       await db.insert('expense_items', {
@@ -331,10 +301,7 @@ class DBHelper {
     final expenses = await db.query('expenses');
 
     for (final expense in expenses) {
-      await _refreshExpenseItems(
-        db,
-        expense['id'] as int,
-      );
+      await _refreshExpenseItems(db, expense['id'] as int);
     }
   }
 
@@ -367,10 +334,7 @@ class DBHelper {
     });
   }
 
-  Future<int> updateExpense(
-    int id,
-    Map<String, dynamic> data,
-  ) async {
+  Future<int> updateExpense(int id, Map<String, dynamic> data) async {
     final db = await database;
 
     return db.transaction((txn) async {
@@ -410,9 +374,7 @@ class DBHelper {
     );
   }
 
-  Future<List<Map<String, dynamic>>> searchExpenses(
-    String query,
-  ) async {
+  Future<List<Map<String, dynamic>>> searchExpenses(String query) async {
     final db = await database;
     final pattern = '%${query.trim()}%';
 
@@ -424,9 +386,7 @@ class DBHelper {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getRecentExpenses({
-    int limit = 5,
-  }) async {
+  Future<List<Map<String, dynamic>>> getRecentExpenses({int limit = 5}) async {
     final db = await database;
 
     return db.query(
@@ -448,11 +408,14 @@ class DBHelper {
     final db = await database;
     final today = _formatDate(DateTime.now());
 
-    final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
       SELECT COALESCE(SUM(amount), 0) AS total
       FROM expenses
       WHERE expense_date = ?
-    ''', [today]);
+    ''',
+      [today],
+    );
 
     return (result.first['total'] as num).toDouble();
   }
@@ -463,11 +426,14 @@ class DBHelper {
     final start = _formatDate(_weekStart(DateTime.now()));
     final end = _formatDate(_weekEnd(DateTime.now()));
 
-    final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
       SELECT COALESCE(SUM(amount), 0) AS total
       FROM expenses
       WHERE expense_date BETWEEN ? AND ?
-    ''', [start, end]);
+    ''',
+      [start, end],
+    );
 
     return (result.first['total'] as num).toDouble();
   }
@@ -477,15 +443,16 @@ class DBHelper {
 
     final now = DateTime.now();
     final start = _formatDate(_monthStart(now));
-    final end = _formatDate(
-      DateTime(now.year, now.month + 1, 0),
-    );
+    final end = _formatDate(DateTime(now.year, now.month + 1, 0));
 
-    final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
       SELECT COALESCE(SUM(amount), 0) AS total
       FROM expenses
       WHERE expense_date BETWEEN ? AND ?
-    ''', [start, end]);
+    ''',
+      [start, end],
+    );
 
     return (result.first['total'] as num).toDouble();
   }
@@ -500,11 +467,14 @@ class DBHelper {
   ) async {
     final db = await database;
 
-    return db.rawQuery('''
+    return db.rawQuery(
+      '''
       SELECT * FROM expenses
       WHERE expense_date BETWEEN ? AND ?
       ORDER BY expense_date DESC, expense_time DESC
-    ''', [from, to]);
+    ''',
+      [from, to],
+    );
   }
 
   // --------------------------------------------------
@@ -516,17 +486,21 @@ class DBHelper {
   }) async {
     final db = await database;
 
-    final key = monthKey ??
+    final key =
+        monthKey ??
         '${DateTime.now().year.toString().padLeft(4, '0')}-'
-        '${DateTime.now().month.toString().padLeft(2, '0')}';
+            '${DateTime.now().month.toString().padLeft(2, '0')}';
 
-    return db.rawQuery('''
+    return db.rawQuery(
+      '''
       SELECT category, SUM(amount) AS total
       FROM expenses
       WHERE strftime('%Y-%m', expense_date) = ?
       GROUP BY category
       ORDER BY total DESC
-    ''', [key]);
+    ''',
+      [key],
+    );
   }
 
   Future<List<Map<String, dynamic>>> getTopCategoriesAllTime() async {
@@ -571,7 +545,8 @@ class DBHelper {
     final startString = _formatDate(start);
     final endString = _formatDate(end);
 
-    final results = await db.rawQuery('''
+    final results = await db.rawQuery(
+      '''
       SELECT
         date(
           expense_date,
@@ -582,11 +557,12 @@ class DBHelper {
       FROM expenses
       WHERE expense_date BETWEEN ? AND ?
       GROUP BY week_start
-    ''', [startString, endString]);
+    ''',
+      [startString, endString],
+    );
 
     final recordedWeeks = {
-      for (final row in results)
-        row['week_start'] as String: row,
+      for (final row in results) row['week_start'] as String: row,
     };
 
     final weeks = <Map<String, dynamic>>[];
@@ -599,8 +575,7 @@ class DBHelper {
       weeks.add({
         'week_start': key,
         'total': (recorded?['total'] as num?)?.toDouble() ?? 0.0,
-        'transactions':
-            (recorded?['transactions'] as num?)?.toInt() ?? 0,
+        'transactions': (recorded?['transactions'] as num?)?.toInt() ?? 0,
       });
 
       current = current.add(const Duration(days: 7));
@@ -621,25 +596,18 @@ class DBHelper {
 
     if (firstDate == null) return [];
 
-    final start = _weekStart(
-      DateTime.parse(firstDate as String),
-    );
+    final start = _weekStart(DateTime.parse(firstDate as String));
 
     final end = _weekStart(DateTime.now());
 
-    final weeks = await _getWeeklyCalendarData(
-      start: start,
-      end: end,
-    );
+    final weeks = await _getWeeklyCalendarData(start: start, end: end);
 
     return weeks.reversed.toList();
   }
 
   Future<List<Map<String, dynamic>>> getWeeklySpendingPast12Weeks() async {
     final currentWeek = _weekStart(DateTime.now());
-    final start = currentWeek.subtract(
-      const Duration(days: 77),
-    );
+    final start = currentWeek.subtract(const Duration(days: 77));
 
     return _getWeeklyCalendarData(
       start: start,
@@ -657,9 +625,7 @@ class DBHelper {
     bool forceRefresh = false,
   }) async {
     final start = _formatDate(weekStart);
-    final end = _formatDate(
-      weekStart.add(const Duration(days: 6)),
-    );
+    final end = _formatDate(weekStart.add(const Duration(days: 6)));
 
     final existing = await db.query(
       'weekly_reports',
@@ -670,13 +636,16 @@ class DBHelper {
 
     if (existing.isNotEmpty && !forceRefresh) return;
 
-    final totals = await db.rawQuery('''
+    final totals = await db.rawQuery(
+      '''
       SELECT
         COALESCE(SUM(amount), 0) AS total,
         COUNT(*) AS transaction_count
       FROM expenses
       WHERE expense_date BETWEEN ? AND ?
-    ''', [start, end]);
+    ''',
+      [start, end],
+    );
 
     final largest = await db.query(
       'expenses',
@@ -686,35 +655,26 @@ class DBHelper {
       limit: 1,
     );
 
-    final largestExpense =
-        largest.isEmpty ? null : largest.first;
+    final largestExpense = largest.isEmpty ? null : largest.first;
 
-    await db.insert(
-      'weekly_reports',
-      {
-        'week_start': start,
-        'week_end': end,
-        'total': (totals.first['total'] as num).toDouble(),
-        'transaction_count':
-            (totals.first['transaction_count'] as num).toInt(),
-        'largest_expense_id': largestExpense?['id'],
-        'largest_title': largestExpense?['title'],
-        'largest_category': largestExpense?['category'],
-        'largest_amount': largestExpense?['amount'],
-        'largest_expense_date': largestExpense?['expense_date'],
-        'calculated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('weekly_reports', {
+      'week_start': start,
+      'week_end': end,
+      'total': (totals.first['total'] as num).toDouble(),
+      'transaction_count': (totals.first['transaction_count'] as num).toInt(),
+      'largest_expense_id': largestExpense?['id'],
+      'largest_title': largestExpense?['title'],
+      'largest_category': largestExpense?['category'],
+      'largest_amount': largestExpense?['amount'],
+      'largest_expense_date': largestExpense?['expense_date'],
+      'calculated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     await _saveMonthlyInsights(db, weekStart);
     await _saveInsightMessages(db, weekStart);
   }
 
-  Future<void> _saveMonthlyInsights(
-    Database db,
-    DateTime weekStart,
-  ) async {
+  Future<void> _saveMonthlyInsights(Database db, DateTime weekStart) async {
     final weekEnd = weekStart.add(const Duration(days: 6));
 
     final months = <String>{};
@@ -767,14 +727,9 @@ class DBHelper {
     }
   }
 
-  Future<void> _saveInsightMessages(
-    Database db,
-    DateTime weekStart,
-  ) async {
+  Future<void> _saveInsightMessages(Database db, DateTime weekStart) async {
     final weekKey = _formatDate(weekStart);
-    final weekEnd = _formatDate(
-      weekStart.add(const Duration(days: 6)),
-    );
+    final weekEnd = _formatDate(weekStart.add(const Duration(days: 6)));
 
     final createdAt = '${weekEnd}T23:59:59';
 
@@ -853,19 +808,15 @@ class DBHelper {
     }
 
     for (final message in messages) {
-      await db.insert(
-        'insight_messages',
-        {
-          'report_week_start': weekKey,
-          'message_type': message['message_type'],
-          'message_text': message['message_text'],
-          'item_title': message['item_title'],
-          'category': message['category'],
-          'amount': message['amount'],
-          'created_at': createdAt,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await db.insert('insight_messages', {
+        'report_week_start': weekKey,
+        'message_type': message['message_type'],
+        'message_text': message['message_text'],
+        'item_title': message['item_title'],
+        'category': message['category'],
+        'amount': message['amount'],
+        'created_at': createdAt,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
   }
 
@@ -884,14 +835,10 @@ class DBHelper {
 
     if (firstDate == null) return;
 
-    final firstWeek = _weekStart(
-      DateTime.parse(firstDate as String),
-    );
+    final firstWeek = _weekStart(DateTime.parse(firstDate as String));
 
     final currentWeek = _weekStart(DateTime.now());
-    final lastCompletedWeek = currentWeek.subtract(
-      const Duration(days: 7),
-    );
+    final lastCompletedWeek = currentWeek.subtract(const Duration(days: 7));
 
     if (lastCompletedWeek.isBefore(firstWeek)) return;
 
@@ -930,10 +877,7 @@ class DBHelper {
 
     final db = await database;
 
-    return db.query(
-      'weekly_reports',
-      orderBy: 'week_start DESC',
-    );
+    return db.query('weekly_reports', orderBy: 'week_start DESC');
   }
 
   // --------------------------------------------------
@@ -954,14 +898,10 @@ class DBHelper {
 
     if (firstDate == null) return 0.0;
 
-    final firstWeek = _weekStart(
-      DateTime.parse(firstDate as String),
-    );
+    final firstWeek = _weekStart(DateTime.parse(firstDate as String));
 
     final currentWeek = _weekStart(DateTime.now());
-    final lastCompletedWeek = currentWeek.subtract(
-      const Duration(days: 7),
-    );
+    final lastCompletedWeek = currentWeek.subtract(const Duration(days: 7));
 
     if (lastCompletedWeek.isBefore(firstWeek)) return 0.0;
 
@@ -969,10 +909,7 @@ class DBHelper {
       'weekly_reports',
       columns: ['total'],
       where: 'week_start BETWEEN ? AND ?',
-      whereArgs: [
-        _formatDate(firstWeek),
-        _formatDate(lastCompletedWeek),
-      ],
+      whereArgs: [_formatDate(firstWeek), _formatDate(lastCompletedWeek)],
     );
 
     // Include zero-spend weeks in the denominator.
@@ -983,8 +920,7 @@ class DBHelper {
 
     final total = reports.fold<double>(
       0.0,
-      (sum, row) =>
-          sum + ((row['total'] as num?)?.toDouble() ?? 0.0),
+      (sum, row) => sum + ((row['total'] as num?)?.toDouble() ?? 0.0),
     );
 
     return total / numberOfWeeks;
@@ -999,24 +935,20 @@ class DBHelper {
 
     final db = await database;
 
-    return db.query(
-      'insight_messages',
-      orderBy: 'created_at DESC, id DESC',
-    );
+    return db.query('insight_messages', orderBy: 'created_at DESC, id DESC');
   }
 
   // --------------------------------------------------
   // MONTHLY TOP THREE ITEMS
   // --------------------------------------------------
 
-  Future<List<Map<String, dynamic>>> getMonthlyTopItems(
-    String monthKey,
-  ) async {
+  Future<List<Map<String, dynamic>>> getMonthlyTopItems(String monthKey) async {
     await processCompletedWeeks();
 
     final db = await database;
 
-    final snapshots = await db.rawQuery('''
+    final snapshots = await db.rawQuery(
+      '''
       SELECT *
       FROM monthly_insights
       WHERE month_key = ?
@@ -1026,7 +958,9 @@ class DBHelper {
           WHERE month_key = ?
         )
       ORDER BY rank ASC
-    ''', [monthKey, monthKey]);
+    ''',
+      [monthKey, monthKey],
+    );
 
     return snapshots;
   }

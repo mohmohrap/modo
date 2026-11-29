@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:modo/db/db_helper.dart';
 import 'package:modo/screens/add.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -445,7 +445,6 @@ Widget _buildSummaryCards() {
                   height: 224,
                   child: ListView.separated(
                     itemCount: messages.length,
-                    itemExtent: 56,
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (context, index) {
                       final message = messages[index];

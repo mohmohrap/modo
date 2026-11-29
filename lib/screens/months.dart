@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:modo/db/db_helper.dart';
 
@@ -58,10 +57,7 @@ class _Months extends State<Months> {
       _load();
     });
 
-    await Future.wait([
-      monthExpenses,
-      topItems,
-    ]);
+    await Future.wait([monthExpenses, topItems]);
   }
 
   void _changeMonth(int delta) {
@@ -95,9 +91,7 @@ class _Months extends State<Months> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(
-              child: CircularProgressIndicator(),
-            ),
+            child: Center(child: CircularProgressIndicator()),
           );
         }
 
@@ -117,10 +111,7 @@ class _Months extends State<Months> {
             children: [
               const Text(
                 'Top 3 Most Expensive Items',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
 
               const SizedBox(height: 8),
@@ -129,9 +120,7 @@ class _Months extends State<Months> {
                 Text(
                   'No saved item insights for this month yet.',
                   style: TextStyle(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurfaceVariant,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 )
               else
@@ -140,8 +129,7 @@ class _Months extends State<Months> {
                   final category =
                       item['category']?.toString() ?? 'Uncategorised';
 
-                  final amount =
-                      (item['amount'] as num?)?.toDouble() ?? 0.0;
+                  final amount = (item['amount'] as num?)?.toDouble() ?? 0.0;
 
                   final date = DateTime.tryParse(
                     item['expense_date']?.toString() ?? '',
@@ -153,16 +141,12 @@ class _Months extends State<Months> {
                       radius: 16,
                       child: Text(
                         '${item['rank']}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                     title: Text(
                       title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w500),
                     ),
                     subtitle: Text(
                       date == null
@@ -171,9 +155,7 @@ class _Months extends State<Months> {
                     ),
                     trailing: Text(
                       'KES ${amount.toStringAsFixed(0)}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   );
                 }),
@@ -188,21 +170,16 @@ class _Months extends State<Months> {
     return ListTile(
       leading: const Icon(Icons.receipt_long),
       title: Text(expense['title']?.toString() ?? 'Expense'),
-      subtitle: Text(
-        '${expense['category']} • ${expense['expense_time']}',
-      ),
+      subtitle: Text('${expense['category']} • ${expense['expense_time']}'),
       trailing: Text(
         'KES ${expense['amount']}',
-        style: const TextStyle(
-          fontWeight: FontWeight.bold,
-        ),
+        style: const TextStyle(fontWeight: FontWeight.bold),
       ),
       onTap: () {
         showDialog(
           context: context,
           builder: (context) {
-            final description =
-                (expense['description'] as String?)?.trim();
+            final description = (expense['description'] as String?)?.trim();
 
             return AlertDialog(
               title: Text(expense['title'] ?? 'Expense'),
@@ -240,15 +217,12 @@ class _Months extends State<Months> {
           builder: (context, snapshot) {
             final allExpenses = snapshot.data ?? [];
 
-            final expenses = allExpenses
-                .where(_matchesSelectedMonth)
-                .toList();
+            final expenses = allExpenses.where(_matchesSelectedMonth).toList();
 
             final monthTotal = expenses.fold<double>(
               0,
               (sum, expense) =>
-                  sum +
-                  ((expense['amount'] as num?)?.toDouble() ?? 0),
+                  sum + ((expense['amount'] as num?)?.toDouble() ?? 0),
             );
 
             return Column(
@@ -265,9 +239,7 @@ class _Months extends State<Months> {
                   'KES ${monthTotal.toStringAsFixed(0)}',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurfaceVariant,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -292,22 +264,16 @@ class _Months extends State<Months> {
           future: monthExpenses,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: CircularProgressIndicator(),
-              );
+              return const Center(child: CircularProgressIndicator());
             }
 
             if (snapshot.hasError) {
-              return const Center(
-                child: Text('Unable to load expenses.'),
-              );
+              return const Center(child: Text('Unable to load expenses.'));
             }
 
             final allExpenses = snapshot.data ?? [];
 
-            final expenses = allExpenses
-                .where(_matchesSelectedMonth)
-                .toList();
+            final expenses = allExpenses.where(_matchesSelectedMonth).toList();
 
             return GestureDetector(
               onHorizontalDragEnd: (details) {
@@ -335,10 +301,7 @@ class _Months extends State<Months> {
                       begin: beginOffset,
                       end: Offset.zero,
                     ).animate(animation),
-                    child: FadeTransition(
-                      opacity: animation,
-                      child: child,
-                    ),
+                    child: FadeTransition(opacity: animation, child: child),
                   );
                 },
 
@@ -346,12 +309,7 @@ class _Months extends State<Months> {
                   key: ValueKey(_monthKey),
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        16,
-                        12,
-                        16,
-                        8,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                       child: Row(
                         children: [
                           IconButton(
@@ -378,8 +336,7 @@ class _Months extends State<Months> {
 
                     Expanded(
                       child: ListView(
-                        physics:
-                            const AlwaysScrollableScrollPhysics(),
+                        physics: const AlwaysScrollableScrollPhysics(),
                         children: [
                           // Monthly top three items appear first.
                           _buildTopItems(),
@@ -387,12 +344,7 @@ class _Months extends State<Months> {
                           const Divider(height: 1),
 
                           const Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              16,
-                              16,
-                              16,
-                              8,
-                            ),
+                            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
                             child: Text(
                               'Individual Expenses',
                               style: TextStyle(
@@ -406,9 +358,7 @@ class _Months extends State<Months> {
                             const Padding(
                               padding: EdgeInsets.all(24),
                               child: Center(
-                                child: Text(
-                                  'No transactions for this month',
-                                ),
+                                child: Text('No transactions for this month'),
                               ),
                             )
                           else
@@ -426,9 +376,7 @@ class _Months extends State<Months> {
 
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          Navigator.of(context).popUntil(
-            (route) => route.isFirst,
-          );
+          Navigator.of(context).popUntil((route) => route.isFirst);
         },
         child: const Icon(Icons.home_rounded),
       ),
