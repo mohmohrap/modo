@@ -38,7 +38,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _load() {
     today = db.getTodaySpending();
-    week = db.getWeekSpending();
+    //week = db.getWeekSpending();
+    week  = db.getAverageWeeklySpending();
     month = db.getMonthSpending();
     topCategory = db.getTopCategoriesThisMonth();
     availableMonths = db.getAvailableMonths();
@@ -113,7 +114,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onTap: showWeeklyHistory,
                 child: Stack(
                   children: [
-                    _card("This Week", week),
+                    _card("Weekly Avg", week),
                     const Positioned(
                       top: 8,
                       right: 8,

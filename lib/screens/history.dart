@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:modo/db/db_helper.dart';
+import 'package:modo/screens/add.dart';
 import 'package:modo/screens/search.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -282,6 +283,96 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                     ],
                                   ),
                                   actions: [
+                                    //edit
+                                    TextButton(
+                                      onPressed: () async {
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                AddExpenseScreen(expense: e),
+                                          ),
+                                        );
+                                        _refresh();
+                                      },
+                                      child: const Text(
+                                        'Edit',
+                                        style: TextStyle(
+                                          color: Colors.deepPurpleAccent,
+                                        ),
+                                      ),
+                                    ),
+                                    // delete >> warning dialog
+                                    TextButton(
+                                      onPressed: () async {
+                                        final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (confirmCtx) => AlertDialog(
+                                            title: const Text(
+                                              'Delete expense?',
+                                            ),
+                                            content: Text(
+                                              'Delete "${e['title'] ?? 'this expense'}"? '
+                                              'This action cannot be undone.',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(
+                                                  confirmCtx,
+                                                  false,
+                                                ),
+                                                child: const Text('Cancel'),
+                                              ),
+                                              FilledButton(
+                                                style: FilledButton.styleFrom(
+                                                  backgroundColor: Colors.red,
+                                                ),
+                                                onPressed: () => Navigator.pop(
+                                                  confirmCtx,
+                                                  true,
+                                                ),
+                                                child: const Text('Delete'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+
+                                        if (confirmed != true) return;
+
+                                        try {
+                                          await db.deleteExpense(e['id']);
+                                          await _refresh();
+
+                                          if (!mounted) return;
+                                          Navigator.pop(
+                                            context,
+                                          ); // close the details dialog
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('Expense deleted'),
+                                            ),
+                                          );
+                                        } catch (err) {
+                                          if (!mounted) return;
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Delete failed: $err',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      child: const Text(
+                                        'Delete',
+                                        style: TextStyle(color: Colors.red),
+                                      ),
+                                    ),
+
                                     TextButton(
                                       onPressed: () => Navigator.pop(context),
                                       child: const Text('Close'),

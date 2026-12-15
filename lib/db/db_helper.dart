@@ -50,6 +50,11 @@ class DBHelper {
     return db.delete('expenses');
   }
 
+  Future<int> deleteExpense(int id) async {
+    final db = await database;
+    return db.delete('expenses', where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<List<Map<String, dynamic>>> getAllExpenses() async {
     final db = await database;
     return db.query(
@@ -98,6 +103,42 @@ class DBHelper {
     );
     return (res.first['total'] as num?)?.toDouble() ?? 0.0;
   }
+
+  // Future<double> getAverageWeeklySpending() async {
+  //   final db = await database;
+  //   final res = await db.rawQuery('''
+  //   SELECT AVG(week_total) AS avg_week FROM (
+  //     SELECT SUM(amount) AS week_total
+  //     FROM expenses
+  //     GROUP BY date(
+  //       expense_date,
+  //       '-' || strftime('%w', expense_date) || ' days'
+  //     )
+  //   )
+  // ''');
+  //   return (res.first['avg_week'] as num?)?.toDouble() ?? 0.0;
+  // }
+
+  Future<double> getAverageWeeklySpending() async {
+  final db = await database;
+  final res = await db.rawQuery('''
+    SELECT
+      SUM(amount) AS total,
+      MIN(expense_date) AS first_date
+    FROM expenses
+  ''');
+  final row = res.first;
+  final total = (row['total'] as num?)?.toDouble() ?? 0.0;
+  final firstDate = row['first_date'] as String?;
+  if (total == 0 || firstDate == null) return 0.0;
+
+  final span = await db.rawQuery('''
+    SELECT (julianday('now') - julianday(?)) / 7.0 AS weeks
+  ''', [firstDate]);
+  var weeks = (span.first['weeks'] as num?)?.toDouble() ?? 1.0;
+  if (weeks < 1) weeks = 1;
+  return total / weeks;
+}
 
   Future<double> getMonthSpending() async {
     final db = await database;
