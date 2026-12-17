@@ -104,6 +104,28 @@ class DBHelper {
     return (res.first['total'] as num?)?.toDouble() ?? 0.0;
   }
 
+  Future<double> getAverageDailySpending() async {
+    final db = await database;
+    final res = await db.rawQuery('''
+    SELECT
+      SUM(amount) AS total,
+      MIN(expense_date) AS first_date
+    FROM expenses
+  ''');
+    final total = (res.first['total'] as num?)?.toDouble() ?? 0.0;
+    final firstDate = res.first['first_date'] as String?;
+    if (total == 0 || firstDate == null) return 0.0;
+
+    final span = await db.rawQuery(
+      '''
+    SELECT (julianday('now') - julianday(?)) + 1 AS days
+  ''',
+      [firstDate],
+    );
+    var days = (span.first['days'] as num?)?.toDouble() ?? 1.0;
+    if (days < 1) days = 1;
+    return total / days;
+  }
   // Future<double> getAverageWeeklySpending() async {
   //   final db = await database;
   //   final res = await db.rawQuery('''
@@ -120,25 +142,54 @@ class DBHelper {
   // }
 
   Future<double> getAverageWeeklySpending() async {
-  final db = await database;
-  final res = await db.rawQuery('''
+    final db = await database;
+    final res = await db.rawQuery('''
     SELECT
       SUM(amount) AS total,
       MIN(expense_date) AS first_date
     FROM expenses
   ''');
-  final row = res.first;
-  final total = (row['total'] as num?)?.toDouble() ?? 0.0;
-  final firstDate = row['first_date'] as String?;
-  if (total == 0 || firstDate == null) return 0.0;
+    final total = (res.first['total'] as num?)?.toDouble() ?? 0.0;
+    final firstDate = res.first['first_date'] as String?;
+    if (total == 0 || firstDate == null) return 0.0;
 
-  final span = await db.rawQuery('''
+    final span = await db.rawQuery(
+      '''
     SELECT (julianday('now') - julianday(?)) / 7.0 AS weeks
-  ''', [firstDate]);
-  var weeks = (span.first['weeks'] as num?)?.toDouble() ?? 1.0;
-  if (weeks < 1) weeks = 1;
-  return total / weeks;
-}
+  ''',
+      [firstDate],
+    );
+    var weeks = (span.first['weeks'] as num?)?.toDouble() ?? 1.0;
+    if (weeks < 1) weeks = 1;
+    return total / weeks;
+  }
+
+  Future<double> getAverageMonthlySpending() async {
+    final db = await database;
+    final res = await db.rawQuery('''
+    SELECT
+      SUM(amount) AS total,
+      MIN(expense_date) AS first_date
+    FROM expenses
+  ''');
+    final total = (res.first['total'] as num?)?.toDouble() ?? 0.0;
+    final firstDate = res.first['first_date'] as String?;
+    if (total == 0 || firstDate == null) return 0.0;
+
+    final span = await db.rawQuery(
+      '''
+    SELECT (
+    (CAST(strftime('%Y', 'now') AS INTEGER) - CAST(strftime('%Y', ?) AS INTEGER)) * 12
+    + (CAST(strftime('%m', 'now') AS INTEGER) - CAST(strftime('%m', ?) AS INTEGER))
+    + 1
+    ) AS months
+  ''',
+      [firstDate, firstDate],
+    );
+    var months = (span.first['months'] as num?)?.toDouble() ?? 1.0;
+    if (months < 1) months = 1;
+    return total / months;
+  }
 
   Future<double> getMonthSpending() async {
     final db = await database;
@@ -232,5 +283,147 @@ class DBHelper {
     final weeks = await getWeeklySpending();
 
     return weeks.take(12).toList().reversed.toList();
+  }
+  // ---- span helpers (mirror daily/weekly/monthly divisors) ----
+
+  Future<double> _daysSpan() async {
+    final db = await database;
+    final res = await db.rawQuery(
+      'SELECT MIN(expense_date) AS first_date FROM expenses',
+    );
+    final first = res.first['first_date'] as String?;
+    if (first == null) return 1.0;
+    final s = await db.rawQuery(
+      "SELECT (julianday('now') - julianday(?)) + 1 AS days",
+      [first],
+    );
+    final d = (s.first['days'] as num?)?.toDouble() ?? 1.0;
+    return d < 1 ? 1.0 : d;
+  }
+
+  Future<double> _weeksSpan() async {
+    final db = await database;
+    final res = await db.rawQuery(
+      'SELECT MIN(expense_date) AS first_date FROM expenses',
+    );
+    final first = res.first['first_date'] as String?;
+    if (first == null) return 1.0;
+    final s = await db.rawQuery(
+      "SELECT (julianday('now') - julianday(?)) / 7.0 AS weeks",
+      [first],
+    );
+    final w = (s.first['weeks'] as num?)?.toDouble() ?? 1.0;
+    return w < 1 ? 1.0 : w;
+  }
+
+  Future<double> _monthsSpan() async {
+    final db = await database;
+    final res = await db.rawQuery(
+      'SELECT MIN(expense_date) AS first_date FROM expenses',
+    );
+    final first = res.first['first_date'] as String?;
+    if (first == null) return 1.0;
+    final s = await db.rawQuery(
+      '''
+    SELECT (
+      (CAST(strftime('%Y', 'now') AS INTEGER) - CAST(strftime('%Y', ?) AS INTEGER)) * 12
+      + (CAST(strftime('%m', 'now') AS INTEGER) - CAST(strftime('%m', ?) AS INTEGER))
+      + 1
+    ) AS months
+  ''',
+      [first, first],
+    );
+    final m = (s.first['months'] as num?)?.toDouble() ?? 1.0;
+    return m < 1 ? 1.0 : m;
+  }
+
+  // ---- per-category averages ----
+
+  Future<List<Map<String, dynamic>>> _categorySums() async {
+    final db = await database;
+    return db.rawQuery('''
+    SELECT category, SUM(amount) AS total
+    FROM expenses
+    GROUP BY category
+    ORDER BY total DESC
+  ''');
+  }
+
+  List<Map<String, dynamic>> _divide(
+    List<Map<String, dynamic>> rows,
+    double divisor,
+  ) {
+    final d = divisor < 1 ? 1.0 : divisor;
+    return rows
+        .map(
+          (r) => {
+            'category': r['category'],
+            'total': ((r['total'] as num?)?.toDouble() ?? 0.0) / d,
+          },
+        )
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getCategoryDailyAverages() async {
+    final rows = await _categorySums();
+    if (rows.isEmpty) return [];
+    return _divide(rows, await _daysSpan());
+  }
+
+  Future<List<Map<String, dynamic>>> getCategoryWeeklyAverages() async {
+    final rows = await _categorySums();
+    if (rows.isEmpty) return [];
+    return _divide(rows, await _weeksSpan());
+  }
+
+  Future<List<Map<String, dynamic>>> getCategoryMonthlyAverages() async {
+    final rows = await _categorySums();
+    if (rows.isEmpty) return [];
+    return _divide(rows, await _monthsSpan());
+  }
+
+  Future<List<Map<String, dynamic>>> getCategoryAverages() async {
+    final daily = await getCategoryDailyAverages();
+    final weekly = await getCategoryWeeklyAverages();
+    final monthly = await getCategoryMonthlyAverages();
+
+    final Map<String, Map<String, dynamic>> averagesMap = {};
+
+    for (var row in daily) {
+      averagesMap[row['category']] = {
+        'category': row['category'],
+        'daily': row['total'],
+        'weekly': 0.0,
+        'monthly': 0.0,
+      };
+    }
+
+    for (var row in weekly) {
+      if (averagesMap.containsKey(row['category'])) {
+        averagesMap[row['category']]!['weekly'] = row['total'];
+      } else {
+        averagesMap[row['category']] = {
+          'category': row['category'],
+          'daily': 0.0,
+          'weekly': row['total'],
+          'monthly': 0.0,
+        };
+      }
+    }
+
+    for (var row in monthly) {
+      if (averagesMap.containsKey(row['category'])) {
+        averagesMap[row['category']]!['monthly'] = row['total'];
+      } else {
+        averagesMap[row['category']] = {
+          'category': row['category'],
+          'daily': 0.0,
+          'weekly': 0.0,
+          'monthly': row['total'],
+        };
+      }
+    }
+
+    return averagesMap.values.toList();
   }
 }

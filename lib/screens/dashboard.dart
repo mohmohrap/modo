@@ -16,13 +16,17 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<double> today;
+  late Future<double> daily;
   late Future<double> week;
+  late Future<double> monthly;
   late Future<double> month;
   late Future<List<Map<String, dynamic>>> topCategory;
+  //late Future<List<Map<String, dynamic>>> categoryAverages;
   late Future<List<Map<String, dynamic>>> availableMonths;
   late Future<List<Map<String, dynamic>>> topAllTime;
-  late Future<List<Map<String, dynamic>>> recent;
+  //late Future<List<Map<String, dynamic>>> recent;
   late Future<List<Map<String, dynamic>>> weeklyData;
+  late Future<List<Map<String, dynamic>>> thisMonthCategories;
 
   final db = DBHelper.instance;
   int _monthOffset = 0;
@@ -39,13 +43,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _load() {
     today = db.getTodaySpending();
     //week = db.getWeekSpending();
-    week  = db.getAverageWeeklySpending();
+    daily = db.getAverageDailySpending();
+    week = db.getAverageWeeklySpending();
+    monthly = db.getAverageMonthlySpending();
     month = db.getMonthSpending();
-    topCategory = db.getTopCategoriesThisMonth();
+    topCategory = db.getCategoryDailyAverages();
     availableMonths = db.getAvailableMonths();
     topAllTime = db.getTopCategoriesAllTime();
-    recent = db.getRecentTransactions();
+    //recent = db.getRecentTransactions();
     weeklyData = db.getWeeklySpendingPast12Weeks();
+    thisMonthCategories = db.getTopCategoriesThisMonth();
   }
 
   Future<void> _refresh() async {
@@ -76,14 +83,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             _buildSummaryCards(),
-            const SizedBox(height: 20),
-            _buildTopAllTime(),
-            const SizedBox(height: 20),
-            _buildTopCategory(),
-            const SizedBox(height: 20),
+            const SizedBox(height: 5),
+            _buildAverageCards(),
+            const SizedBox(height: 5),
             _buildWeeklyChart(),
-            const SizedBox(height: 20),
-            _buildRecent(),
+            const SizedBox(height: 5),
+            _buildTopCategory(),
+            const SizedBox(height: 5),
+            _buildTopAllTime(),
+            const SizedBox(height: 5),
+            _buildThisMonth(),
           ],
         ),
       ),
@@ -132,113 +141,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _card(String label, Future<double> future) {
-    return FutureBuilder<double>(
-      future: future,
-      builder: (context, snapshot) {
-        final value = snapshot.data ?? 0.0;
-
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(
-                "KES ${value.toStringAsFixed(0)}",
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildTopCategory() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: topCategory,
-      builder: (context, snapshot) {
-        final data = snapshot.data ?? [];
-        final monthName = DateFormat('MMMM yyyy').format(_selectedMonth);
-        final label = "Top Categories in $monthName";
-
-        if (data.isEmpty) {
-          return Card(
-            child: ListTile(
-              leading: const Icon(Icons.arrow_upward_rounded),
-              title: Text(label),
-              subtitle: const Text("No data"),
-            ),
-          );
-        } else {
-          final items = <String>[];
-          for (int i = 0; i < data.length && i < 5; i++) {
-            final entry = data[i];
-            final cat = entry['category'] ?? '';
-            final total = entry['total'] ?? 0;
-            items.add("${i + 1}. $cat - KES $total");
-          }
-
-          return Card(
-            child: ListTile(
-              leading: const Icon(Icons.arrow_upward_rounded),
-              title: Text(label),
-              subtitle: Text(items.join('\n')),
-              isThreeLine: items.length > 1,
-              onTap: () async {
-                final total = await db.getMonthSpending();
-                if (!mounted) return;
-                _showMonthExpenses(data, monthName, total);
-              },
-            ),
-          );
-        }
-      },
-    );
-  }
-
-  Widget _buildTopAllTime() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: topAllTime,
-      builder: (context, snapshot) {
-        final data = snapshot.data ?? [];
-        //final monthName = DateFormat('MMMM').format(DateTime.now());
-
-        if (data.isEmpty) {
-          return Card(
-            child: ListTile(
-              leading: const Icon(Icons.arrow_upward_rounded),
-              title: Text("Cummulative expenditure"),
-              subtitle: const Text("No data"),
-            ),
-          );
-        }
-
-        // Build a string for top 5 categories
-        final items = <String>[];
-        for (int i = 0; i < data.length && i < 5; i++) {
-          final entry = data[i];
-          final cat = entry['category'] ?? '';
-          final total = entry['total'] ?? 0;
-          items.add("${i + 1}. $cat - KES $total");
-        }
-
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.arrow_upward_rounded),
-            title: Text("Cummulative expenditure"),
-            subtitle: Text(items.join('\n')),
-            //isThreeLine: items.length > 1,
-            onTap: () => _showAllExpenses(data),
-          ),
-        );
-      },
+  Widget _buildAverageCards() {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: _card("Daily", daily)),
+            const SizedBox(width: 10),
+            Expanded(child: _card("Monthly", monthly)),
+          ],
+        ),
+      ],
     );
   }
 
@@ -364,43 +277,155 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildRecent() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: recent,
+  Widget _card(String label, Future<double> future) {
+    return FutureBuilder<double>(
+      future: future,
       builder: (context, snapshot) {
-        final items = snapshot.data ?? [];
+        final value = snapshot.data ?? 0.0;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              "Recent Transactions",
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            ...items.map((e) {
-              return ListTile(
-                leading: const Icon(Icons.monetization_on),
-                title: Text(e['title'] ?? ''),
-                subtitle: Text(
-                  '${e['category']}'
-                  '${(e['description'] as String?)?.isNotEmpty == true ? ' • ${e['description']}' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text(
+                "KES ${value.toStringAsFixed(0)}",
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
                 ),
-                trailing: Text("KES ${e['amount']}"),
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => AddExpenseScreen(expense: e),
-                    ),
-                  );
-                  _refresh();
-                },
-              );
-            }),
-          ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  //avg/week, onclick we see avg per day then per month but per category
+  Widget _buildTopCategory() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: topCategory,
+      builder: (context, snapshot) {
+        final data = snapshot.data ?? [];
+        const label = "Daily Average Per Category";
+        if (data.isEmpty) {
+          return Card(
+            child: ListTile(
+              leading: const Icon(Icons.arrow_upward_rounded),
+              title: const Text(label),
+              subtitle: const Text("No data"),
+              onTap: () => _showCategoryAveragesSheet(),
+            ),
+          );
+        }
+        final items = <String>[];
+        for (int i = 0; i < data.length && i < 5; i++) {
+          final entry = data[i];
+          final cat = entry['category'] ?? '';
+          final total = (entry['total'] as num?)?.toDouble() ?? 0.0;
+          items.add("${i + 1}. $cat - KES ${total.toStringAsFixed(0)}");
+        }
+
+        return Card(
+          child: ListTile(
+            leading: const Icon(Icons.arrow_upward_rounded),
+            title: const Text(label),
+            subtitle: Text(items.join('\n')),
+            isThreeLine: items.length > 1,
+            trailing: const Icon(Icons.expand_more_rounded, size: 18),
+            onTap: () => _showCategoryAveragesSheet(),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTopAllTime() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: topAllTime,
+      builder: (context, snapshot) {
+        final data = snapshot.data ?? [];
+        //final monthName = DateFormat('MMMM').format(DateTime.now());
+
+        if (data.isEmpty) {
+          return Card(
+            child: ListTile(
+              leading: const Icon(Icons.arrow_upward_rounded),
+              title: Text("Cummulative expenditure"),
+              subtitle: const Text("No data"),
+            ),
+          );
+        }
+
+        // Build a string for top 5 categories
+        final items = <String>[];
+        for (int i = 0; i < data.length && i < 5; i++) {
+          final entry = data[i];
+          final cat = entry['category'] ?? '';
+          final total = entry['total'] ?? 0;
+          items.add("${i + 1}. $cat - KES $total");
+        }
+
+        return Card(
+          child: ListTile(
+            leading: const Icon(Icons.arrow_upward_rounded),
+            title: Text("Cummulative expenditure"),
+            subtitle: Text(items.join('\n')),
+            //isThreeLine: items.length > 1,
+            onTap: () => _showAllExpenses(data),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildThisMonth() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: thisMonthCategories,
+      builder: (context, snapshot) {
+        final data = snapshot.data ?? [];
+        final monthName = DateFormat('MMMM yyyy').format(_selectedMonth);
+        final label = "Top Categories in $monthName";
+
+        Future<void> openSheet() async {
+          final total = await db.getMonthSpending();
+          if (!mounted) return;
+          _showMonthExpenses(data, monthName, total);
+        }
+
+        if (data.isEmpty) {
+          return Card(
+            child: ListTile(
+              leading: const Icon(Icons.arrow_upward_rounded),
+              title: Text(label),
+              subtitle: const Text("No data"),
+              trailing: const Icon(Icons.expand_more_rounded, size: 18),
+              onTap: openSheet,
+            ),
+          );
+        }
+
+        final items = <String>[];
+        for (int i = 0; i < data.length && i < 5; i++) {
+          final entry = data[i];
+          final cat = entry['category'] ?? '';
+          final total = (entry['total'] as num?)?.toDouble() ?? 0.0;
+          items.add("${i + 1}. $cat - KES ${total.toStringAsFixed(0)}");
+        }
+
+        return Card(
+          child: ListTile(
+            leading: const Icon(Icons.arrow_upward_rounded),
+            title: Text(label),
+            subtitle: Text(items.join('\n')),
+            isThreeLine: items.length > 1,
+            trailing: const Icon(Icons.expand_more_rounded, size: 18),
+            onTap: openSheet,
+          ),
         );
       },
     );
@@ -648,5 +673,78 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final end = start.add(const Duration(days: 6));
 
     return "${start.day}/${start.month} - ${end.day}/${end.month}";
+  }
+
+  Future<void> _showCategoryAveragesSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        return SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.75,
+            child: FutureBuilder<List<List<Map<String, dynamic>>>>(
+              future: Future.wait([
+                db.getCategoryWeeklyAverages(),
+                db.getCategoryMonthlyAverages(),
+              ]),
+              builder: (ctx, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final weekly = snapshot.data?[0] ?? [];
+                final monthly = snapshot.data?[1] ?? [];
+
+                Widget section(String title, List<Map<String, dynamic>> rows) {
+                  if (rows.isEmpty) {
+                    return ListTile(
+                      title: Text(
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: const Text('No data'),
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      for (int i = 0; i < rows.length; i++)
+                        ListTile(
+                          dense: true,
+                          leading: CircleAvatar(child: Text('${i + 1}')),
+                          title: Text(rows[i]['category'] ?? ''),
+                          trailing: Text(
+                            'KES ${(rows[i]['total'] as num).toStringAsFixed(0)}',
+                          ),
+                        ),
+                    ],
+                  );
+                }
+
+                return ListView(
+                  children: [
+                    section('Weekly average per category', weekly),
+                    const Divider(height: 24),
+                    section('Monthly average per category', monthly),
+                    const SizedBox(height: 16),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
   }
 }

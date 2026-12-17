@@ -78,15 +78,11 @@ class _Months extends State<Months> {
           future: monthExpenses,
           builder: (context, snapshot) {
             final allExpenses = snapshot.data ?? [];
-
             final expenses = allExpenses.where(_matchesSelectedMonth).toList();
-
             final monthTotal = expenses.fold<double>(
               0,
-              (sum, expense) =>
-                  sum + ((expense['amount'] as num?)?.toDouble() ?? 0),
+              (sum, e) => sum + ((e['amount'] as num?)?.toDouble() ?? 0),
             );
-
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -130,6 +126,30 @@ class _Months extends State<Months> {
 
             final allExpenses = snapshot.data ?? [];
             final expenses = allExpenses.where(_matchesSelectedMonth).toList();
+            final monthTotal = expenses.fold<double>(
+              0,
+              (sum, e) => sum + ((e['amount'] as num?)?.toDouble() ?? 0),
+            );
+            // Days in this month to divide by:
+            //  - past month  -> full month length
+            //  - current month -> days elapsed so far (today's day-of-month)
+            //  - future month -> 1 (avoids divide-by-zero, avg = 0 anyway)
+            final now = DateTime.now();
+            final lastDayOfMonth = DateTime(
+              _selectedMonth.year,
+              _selectedMonth.month + 1,
+              0,
+            ).day;
+            final int divisorDays;
+            if (_selectedMonth.year == now.year &&
+                _selectedMonth.month == now.month) {
+              divisorDays = now.day;
+            } else if (_selectedMonth.isBefore(DateTime(now.year, now.month))) {
+              divisorDays = lastDayOfMonth;
+            } else {
+              divisorDays = 1; // future month
+            }
+            final dailyAvg = monthTotal / (divisorDays < 1 ? 1 : divisorDays);
 
             return GestureDetector(
               onHorizontalDragEnd: (details) {
@@ -171,14 +191,38 @@ class _Months extends State<Months> {
                             onPressed: () => _changeMonth(-1),
                             icon: const Icon(Icons.chevron_left),
                           ),
+                          // Expanded(
+                          //   child: Text(
+                          //     "Swipe screen",
+                          //     textAlign: TextAlign.center,
+                          //     style: const TextStyle(
+                          //       fontSize: 16,
+                          //       fontWeight: FontWeight.bold,
+                          //     ),
+                          //   ),
+                          // ),
                           Expanded(
-                            child: Text(
-                              "Swipe screen",
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  "Daily avg · $divisorDays day${divisorDays == 1 ? '' : 's'}",
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  "KES ${dailyAvg.toStringAsFixed(0)}/day",
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           IconButton(
