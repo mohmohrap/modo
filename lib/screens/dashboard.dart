@@ -355,6 +355,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           return Card(
             child: ListTile(
               leading: const Icon(Icons.arrow_upward_rounded),
+              trailing: const Icon(Icons.expand_more_rounded, size: 18),
               title: Text("Cummulative expenditure"),
               subtitle: const Text("No data"),
             ),
@@ -373,6 +374,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return Card(
           child: ListTile(
             leading: const Icon(Icons.arrow_upward_rounded),
+            trailing: const Icon(Icons.expand_more_rounded, size: 18),
             title: Text("Cummulative expenditure"),
             subtitle: Text(items.join('\n')),
             //isThreeLine: items.length > 1,
