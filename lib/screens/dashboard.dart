@@ -377,7 +377,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             trailing: const Icon(Icons.expand_more_rounded, size: 18),
             title: Text("Cummulative expenditure"),
             subtitle: Text(items.join('\n')),
-            //isThreeLine: items.length > 1,
+            isThreeLine: items.length > 1,
             onTap: () => _showAllExpenses(data),
           ),
         );
