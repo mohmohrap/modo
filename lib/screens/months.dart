@@ -151,6 +151,22 @@ class _Months extends State<Months> {
             }
             final dailyAvg = monthTotal / (divisorDays < 1 ? 1 : divisorDays);
 
+            final byCategory = <String, double>{};
+            for (final e in expenses) {
+              final cat = e['category']?.toString() ?? 'Other';
+              byCategory[cat] =
+                  (byCategory[cat] ?? 0) +
+                  ((e['amount'] as num?)?.toDouble() ?? 0);
+            }
+            final monthCategories =
+                byCategory.entries
+                    .map((e) => {'category': e.key, 'total': e.value})
+                    .toList()
+                  ..sort(
+                    (a, b) =>
+                        (b['total'] as double).compareTo(a['total'] as double),
+                  );
+
             return GestureDetector(
               onHorizontalDragEnd: (details) {
                 if (details.primaryVelocity == null) return;
@@ -232,6 +248,47 @@ class _Months extends State<Months> {
                         ],
                       ),
                     ),
+
+                    Expanded(
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          if (monthCategories.isNotEmpty) ...[
+                            const Padding(
+                              padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                              child: Text(
+                                'Totals per Category',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            ...monthCategories.asMap().entries.map((entry) {
+                              final item = entry.value;
+                              return ListTile(
+                                dense: true,
+                                leading: CircleAvatar(
+                                  radius: 14,
+                                  child: Text(
+                                    '${entry.key + 1}',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                title: Text(
+                                  item['category']?.toString() ?? 'Other',
+                                ),
+                                trailing: Text(
+                                  'KES${(item['total'] as double).toStringAsFixed(0)}',
+                                ),
+                              );
+                            }),
+                            const Divider(height: 20),
+                          ],
+                        ],
+                      ),
+                    ),
+                    //transactions list
                     Expanded(
                       child: expenses.isEmpty
                           ? const Center(
