@@ -3,6 +3,7 @@ import 'package:modo/db/db_helper.dart';
 import 'package:modo/screens/dashboard.dart';
 import 'package:modo/screens/history.dart';
 import 'package:modo/theme_provider.dart';
+import 'package:animated_splash_screen/animated_splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -54,7 +55,21 @@ class _ExpenseAppState extends State<ExpenseApp> {
       theme: lightTheme(),
       darkTheme: darkTheme(),
       themeMode: _themeProvider.value,
-      home: HomePage(onThemeToggle: () => _themeProvider.toggleTheme()),
+      home: AnimatedSplashScreen(
+        duration: 2400,
+        splash: Icons.money_rounded,
+        nextScreen: HomePage(
+          onThemeToggle: () async {
+            _themeProvider.toggleTheme();
+          },
+        ),
+        splashTransition: SplashTransition.fadeTransition,
+        pageTransitionType: PageTransitionType.scale,
+        backgroundColor: _themeProvider.value == ThemeMode.dark
+            ? const Color(0xFF3E3028)
+            : const Color(0xFFF3EBDD),
+        //Theme.of(context).scaffoldBackgroundColor,
+      ),
     );
   }
 }
@@ -84,7 +99,7 @@ class _HomePageState extends State<HomePage> {
       children: [
         DashboardScreen(onThemeToggle: () => widget.onThemeToggle()),
         HistoryScreen(onThemeToggle: () => widget.onThemeToggle()),
-              ],
+      ],
     );
   }
 }

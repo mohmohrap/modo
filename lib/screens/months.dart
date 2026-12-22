@@ -20,11 +20,20 @@ class Months extends StatefulWidget {
 class _Months extends State<Months> {
   final db = DBHelper.instance;
   late Future<List<Map<String, dynamic>>> monthExpenses;
-  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime
+  _selectedMonth; //= DateTime(DateTime.now().year, DateTime.now().month);
   @override
   void initState() {
     super.initState();
+    _selectedMonth = _parseMonthKey(widget.monthKey) ?? DateTime.now();
+    _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month);
     _load();
+    _loadBounds();
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _load());
+    await _loadBounds();
   }
 
   void _load() {
@@ -44,18 +53,64 @@ class _Months extends State<Months> {
     });
   }
 
-  Future<void> _refresh() async {
-    setState(() => _load());
+  DateTime? _parseMonthKey(String key) {
+    final parts = key.split('-');
+
+    if (parts.length != 2) return null;
+
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+
+    if (year == null || month == null || month < 1 || month > 12) return null;
+
+    return DateTime(year, month);
+  }
+
+  @override
+  void didUpdateWidget(covariant Months oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.monthKey != widget.monthKey) {
+      _selectedMonth = _parseMonthKey(widget.monthKey) ?? _selectedMonth;
+      _load();
+    }
+  }
+
+  DateTime? _minMonth;
+  DateTime? _maxMonth;
+
+  Future<void> _loadBounds() async {
+    final months = await db.getAvailableMonths();
+    if (!mounted) return;
+    final parsed = months
+        .map((m) => _parseMonthKey(m['month_key'].toString()))
+        .whereType<DateTime>()
+        .toList();
+    if (parsed.isEmpty) {
+      setState(() {
+        _minMonth = null;
+        _maxMonth = null;
+      });
+      return;
+    }
+    setState(() {
+      _maxMonth = parsed.first; // newest
+      _minMonth = parsed.last; // oldest
+    });
   }
 
   int _slideDirection = 1;
   void _changeMonth(int delta) {
+    final next = DateTime(_selectedMonth.year, _selectedMonth.month + delta);
+
+    if (_minMonth != null && next.isBefore(_minMonth!)) return;
+    if (_maxMonth != null && next.isAfter(_maxMonth!)) return;
     setState(() {
       _slideDirection = delta;
-      _selectedMonth = DateTime(
-        _selectedMonth.year,
-        _selectedMonth.month + delta,
-      );
+      _selectedMonth = next;
+      // _selectedMonth = DateTime(
+      //   _selectedMonth.year,
+      //   _selectedMonth.month + delta,
+      // );
     });
   }
 
@@ -179,8 +234,6 @@ class _Months extends State<Months> {
               },
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 350),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (child, animation) {
                   final beginOffset = _slideDirection > 0
                       ? const Offset(1.0, 0)
@@ -204,7 +257,11 @@ class _Months extends State<Months> {
                       child: Row(
                         children: [
                           IconButton(
-                            onPressed: () => _changeMonth(-1),
+                            onPressed:
+                                _minMonth != null &&
+                                    _selectedMonth.isAfter(_minMonth!)
+                                ? () => _changeMonth(-1)
+                                : null,
                             icon: const Icon(Icons.chevron_left),
                           ),
                           // Expanded(
@@ -242,7 +299,11 @@ class _Months extends State<Months> {
                             ),
                           ),
                           IconButton(
-                            onPressed: () => _changeMonth(1),
+                            onPressed:
+                                _maxMonth != null &&
+                                    _selectedMonth.isBefore(_maxMonth!)
+                                ? () => _changeMonth(1)
+                                : null,
                             icon: const Icon(Icons.chevron_right),
                           ),
                         ],
