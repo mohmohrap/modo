@@ -64,7 +64,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       builder: (context) {
         return AlertDialog(
           icon: const Icon(Icons.paste_rounded),
-          title: const Text('Import Expenses?'),
+          title: Text('Import Expenses?'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -407,6 +407,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
             backgroundColor: Theme.of(context).colorScheme.error,
             label: 'Clear All',
             labelBackgroundColor: Theme.of(context).colorScheme.surface,
+            labelStyle: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
             onTap: () async {
               final messenger = ScaffoldMessenger.of(context);
               final confirmed = await showDialog<bool>(
@@ -455,6 +458,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
             backgroundColor: Theme.of(context).colorScheme.secondary,
             label: 'Export',
             labelBackgroundColor: Theme.of(context).colorScheme.surface,
+            labelStyle: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
             onTap: _exportExpenses,
           ),
           SpeedDialChild(
@@ -462,6 +468,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
             backgroundColor: Theme.of(context).colorScheme.secondary,
             label: 'Import',
             labelBackgroundColor: Theme.of(context).colorScheme.surface,
+            labelStyle: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
             onTap: _importExpenses,
           ),
         ],

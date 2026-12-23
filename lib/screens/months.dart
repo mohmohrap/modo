@@ -234,17 +234,41 @@ class _Months extends State<Months> {
               },
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 350),
+                layoutBuilder: (currentChild, previousChildren) {
+                  return Stack(
+                    alignment: Alignment
+                        .topCenter, // Prevents jumping between 5-row and 6-row months
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  );
+                },
                 transitionBuilder: (child, animation) {
-                  final beginOffset = _slideDirection > 0
-                      ? const Offset(1.0, 0)
-                      : const Offset(-1.0, 0);
+                  final currentKey = ValueKey(
+                    '${_selectedMonth.year}-${_selectedMonth.month}',
+                  );
+                  final isIncoming = child.key == currentKey;
+                  final direction = _slideDirection > 0 ? 1.0 : -1.0;
 
+                  // Incoming enters from +direction; outgoing exits toward -direction
+                  final offset = isIncoming
+                      ? Offset(direction, 0.0)
+                      : Offset(-direction, 0.0);
+
+                  final curvedAnimation = CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  );
                   return SlideTransition(
                     position: Tween<Offset>(
-                      begin: beginOffset,
+                      begin: offset,
                       end: Offset.zero,
                     ).animate(animation),
-                    child: FadeTransition(opacity: animation, child: child),
+                    child: FadeTransition(
+                      opacity: curvedAnimation,
+                      child: child,
+                    ),
                   );
                 },
                 child: Column(
