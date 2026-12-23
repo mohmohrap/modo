@@ -233,7 +233,7 @@ class _Months extends State<Months> {
                 }
               },
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
+                duration: const Duration(milliseconds: 100),
                 layoutBuilder: (currentChild, previousChildren) {
                   return Stack(
                     alignment: Alignment

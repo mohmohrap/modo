@@ -64,7 +64,7 @@ class _ExpenseAppState extends State<ExpenseApp> {
           },
         ),
         splashTransition: SplashTransition.fadeTransition,
-        pageTransitionType: PageTransitionType.scale,
+        pageTransitionType: PageTransitionType.fade,
         backgroundColor: _themeProvider.value == ThemeMode.dark
             ? const Color(0xFF3E3028)
             : const Color(0xFFF3EBDD),
